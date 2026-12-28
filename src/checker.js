@@ -1,24 +1,34 @@
-const monitor = {
-    name: "Test API",
-    url: "https://example.com",
-    method: "GET",
-    expectedStatus: 200,
-    timeout: 5000,
-    interval: 60,
-    isActive: true,
-    failureCount: 0
-};
-
-const monitor2 = {
-    name: "GitHub API",
-    url: "https://api.github.com",
-    method: "GET",
-    expectedStatus: 200,
-    timeout: 3000,
-    interval: 120,
-    isActive: false,
-    failureCount: 2
-};
+const monitors = [
+    {
+        name: "Test API",
+        url: "https://example.com",
+        method: "GET",
+        expectedStatus: 200,
+        timeout: 5000,
+        interval: 60,
+        isActive: true,
+        failureCount: 0
+    },
+    {
+        name: "GitHub API",
+        url: "https://api.github.com",
+        method: "GET",
+        expectedStatus: 200,
+        timeout: 3000,
+        interval: 120,
+        isActive: false,
+        failureCount: 0
+    },
+    {
+        name: "Invalid Test API",
+        url: "https://pulseapi-test.invalid",
+        method: "GET",
+        expectedStatus: 200,
+        timeout: 5000,
+        interval: 60,
+        isActive: true,
+        failureCount: 0
+    }];
 
 async function checkAPI(api) {
 
@@ -30,17 +40,21 @@ async function checkAPI(api) {
         });
         const end = performance.now();
         await response.body?.cancel();
-        console.log(`API Name: ${api.name}`);
-        console.log(`Expected Status: ${api.expectedStatus}`);
-        console.log(`Actual Status: ${response.status}`);
-        if (response.status === api.expectedStatus) {
-            console.log("Health: UP");
-        }
-        else {
-            console.log("Health: DOWN");
-        }
+        const isHealthy = response.status === api.expectedStatus;
         const duration = end - start;
-        console.log(`Response time: ${duration.toFixed(2)} ms`);
+
+        return {
+            name: api.name,
+            url: api.url,
+            expectedStatus: api.expectedStatus,
+            actualStatus: response.status,
+            isHealthy,
+            responseTime: duration,
+            error: isHealthy ? null : "Unexpected status code",
+            errorName: null,
+            errorCode: null
+
+        };
     } catch (error) {
 
         const end = performance.now();
@@ -55,14 +69,55 @@ async function checkAPI(api) {
         } else {
             errorMessage = error.message;
         }
-        console.log(`API Name: ${api.name}`);
-        console.log(`Health: DOWN`);
-        console.log(`Error: ${errorMessage}`);
-        console.log(`Error name: ${error.name}`);
-        if (error.cause?.code){
-            console.log(`Error Cause: ${error.cause.code}`);
-        }
-        console.log(`Response time: ${duration.toFixed(2)} ms`);
+
+        return {
+            name: api.name,
+            url: api.url,
+            expectedStatus: api.expectedStatus,
+            actualStatus: null,
+            isHealthy: false,
+            responseTime: duration,
+            error: errorMessage,
+            errorName: error.name,
+            errorCode: error.cause?.code ?? null
+        };
     }
 }
-checkAPI(monitor);
+
+async function runConcurrent() {
+    const start = performance.now();
+    const activeMonitors = monitors.filter(api => api.isActive);
+    const promises = activeMonitors.map(api => checkAPI(api));
+    const results = await Promise.all(promises);
+    const end = performance.now();
+    const duration = end - start;
+    const validResponses = results.filter(
+        result => result.actualStatus !== null
+    );
+    const responseTimes = validResponses.map(
+        result => result.responseTime
+    );
+    const totalResponseTime = responseTimes.reduce(
+        (sum, number) => sum + number, 0
+    );
+    const average = responseTimes.length > 0 ? totalResponseTime / responseTimes.length : null;
+    const healthyAPIs = results.filter(result => result.isHealthy);
+    console.log(`Total monitors: ${monitors.length}`);
+    console.log(`Active monitors: ${activeMonitors.length}`);
+    console.log(`Paused monitors: ${monitors.length - activeMonitors.length}`);
+    console.log(`Total checks performed: ${results.length}`);
+    console.log(`Healthy APIs: ${healthyAPIs.length}`);
+    console.log(`Unhealthy APIs: ${results.length - healthyAPIs.length}`);
+    const formattedAverage = average !== null ? `${average.toFixed(2)} ms`
+    : "N/A";
+    console.log(`Average response time: ${formattedAverage} `);
+    console.log(`Total execution time: ${duration.toFixed(2)} ms`);
+    return results;
+}
+
+async function main() {
+    const results = await runConcurrent();
+    console.log(results);
+}
+
+main();

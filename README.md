@@ -9,6 +9,12 @@ An API monitoring and incident management platform built with Node.js.
 - Response time measurement
 - Configurable request timeouts
 - DNS and network error handling
+- Concurrent monitoring of multiple HTTP endpoints
+- Active and paused monitor support
+- Structured health check results
+- Healthy and unhealthy endpoint statistics
+- Average HTTP response time calculation
+- Monitoring cycle execution time measurement
 
 ## Tech Stack
 
@@ -40,7 +46,7 @@ Response time: 201.34 ms
 - [x] HTTP health checker
 - [x] Request timeout handling
 - [x] Response time tracking
-- [ ] Multiple endpoint monitoring
+- [x] Multiple endpoint monitoring
 - [ ] Automated scheduling
 - [ ] Database integration
 - [ ] Incident detection
