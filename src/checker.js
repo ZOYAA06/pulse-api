@@ -30,6 +30,9 @@ const monitors = [
         failureCount: 0
     }];
 
+let isShuttingDown = false;
+const pendingTimers = new Set();
+
 async function checkAPI(api) {
 
     const start = performance.now();
@@ -109,15 +112,59 @@ async function runConcurrent() {
     console.log(`Healthy APIs: ${healthyAPIs.length}`);
     console.log(`Unhealthy APIs: ${results.length - healthyAPIs.length}`);
     const formattedAverage = average !== null ? `${average.toFixed(2)} ms`
-    : "N/A";
+        : "N/A";
     console.log(`Average response time: ${formattedAverage} `);
     console.log(`Total execution time: ${duration.toFixed(2)} ms`);
     return results;
 }
 
-async function main() {
-    const results = await runConcurrent();
-    console.log(results);
+async function scheduleMonitor(api) {
+    if (!api.isActive || isShuttingDown) {
+        return;
+    }
+
+    const result = await checkAPI(api);
+    console.log(new Date().toLocaleTimeString(), result);
+    if (api.isActive && !isShuttingDown) {
+        const timer = setTimeout(() => {
+            pendingTimers.delete(timer);
+            scheduleMonitor(api).catch(error => {
+                console.error(`Schedule error for ${api.name}:`, error);
+            });
+        }, api.interval * 1000);
+        pendingTimers.add(timer);
+    }
 }
 
-main();
+function shutdown() {
+
+    if (isShuttingDown) {
+        return;
+    }
+    isShuttingDown = true;
+    console.log("Shutdown requested...");
+    console.log(`Pending timers: ${pendingTimers.size}`);
+    for (const timer of pendingTimers) {
+        clearTimeout(timer);
+    }
+
+    pendingTimers.clear();
+    console.log(`Remaining timers: ${pendingTimers.size}`);
+}
+
+async function main() {
+
+    const activeMonitors = monitors.filter(api => api.isActive);
+
+    const promises = activeMonitors.map(api => scheduleMonitor(api));
+    await Promise.all(promises);
+}
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
+
+main().catch(error => {
+    console.error(`Failed to start monitoring:`, error);
+    shutdown();
+    process.exitCode = 1;
+});
