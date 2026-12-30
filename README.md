@@ -17,13 +17,22 @@ PulseAPI is an API monitoring and incident management platform built with Node.j
 - Non-overlapping checks within each monitor schedule
 - Pending timer tracking and cleanup
 - Graceful shutdown using SIGINT and SIGTERM
-- One-time batch monitoring and summary statistics through runConcurrent()
+- Internal `runConcurrent()` function for one-time batch checks and summary statistics
+- Consecutive failure tracking for individual monitors
+- Threshold-based incident detection
+- Duplicate incident prevention
+- Recovery confirmation using consecutive successful checks
+- Incident duration calculation
+- In-memory resolved incident history
+- Automated incident lifecycle testing
 
 ## Tech Stack
 
-- JavaScript
+- JavaScript (ES Modules)
 - Node.js
 - Native Fetch API
+- Node.js Test Runner
+- Node.js Strict Assertions
 
 ## Getting Started
 
@@ -32,12 +41,25 @@ Requires Node.js 22 or later.
 ```bash
 git clone https://github.com/ZOYAA06/pulse-api.git
 cd pulse-api
-node src/checker.js
+npm start
 ```
+
+## Running Tests
+
+Run the automated test suite using:
+
+```bash
+npm test
+```
+
+The test suite covers failure tracking, incident creation,
+duplicate prevention, recovery confirmation, incident resolution,
+duration calculation and independent monitor state.
+
 
 ## Monitor Configuration
 
-Monitors are currently configured in src/checker.js.
+Monitors are currently configured in `src/checker.js`.
 
 ```javascript
 {
@@ -48,7 +70,9 @@ Monitors are currently configured in src/checker.js.
     timeout: 5000,
     interval: 60,
     isActive: true,
-    failureCount: 0
+    failureCount: 0,
+    recoveryCount: 0,
+    activeIncident: null
 }
 ```
 
@@ -61,7 +85,9 @@ Monitors are currently configured in src/checker.js.
 | timeout | Request timeout in milliseconds |
 | interval | Delay between completed and subsequent checks in seconds |
 | isActive | Enables or disables monitoring |
-| failureCount | Reserved for consecutive failure tracking |
+| failureCount | Number of consecutive failed checks |
+| recoveryCount | Number of consecutive successful checks during an incident |
+| activeIncident | Currently open incident or null |
 
 ## How Monitoring Works
 
@@ -72,7 +98,7 @@ Monitors are currently configured in src/checker.js.
 5. The next check is scheduled after the configured delay.
 6. Monitoring continues until paused or shutdown is requested.
 
-Recursive setTimeout scheduling prevents overlapping requests
+Recursive `setTimeout()` scheduling prevents overlapping requests
 within each monitoring schedule.
 
 Response time is measured until HTTP response headers arrive.
@@ -93,9 +119,40 @@ Response time is measured until HTTP response headers arrive.
 }
 ```
 
+## Incident Management
+
+PulseAPI uses configurable code-level thresholds to detect
+service outages and confirm recovery.
+
+| Configuration | Default |
+|---|---:|
+| Consecutive failures required to open an incident | 3 |
+| Consecutive successes required to resolve an incident | 2 |
+
+### Incident Lifecycle
+
+1. Each unsuccessful check increments the monitor's failure count.
+2. A successful check resets the failure count.
+3. Three consecutive failures open an incident.
+4. Additional failures do not create duplicate incidents.
+5. Successful checks during an incident increment the recovery count.
+6. An interrupted recovery resets the recovery count.
+7. Two consecutive successful checks resolve the incident.
+8. The resolved incident is stored in memory with its duration.
+
+Incident timestamps are recorded in UTC using ISO 8601 format.
+Duration is measured in milliseconds from incident confirmation
+to confirmed recovery.
+
+## Project Structure
+
+- `src/checker.js` — HTTP checks, scheduling and graceful shutdown
+- `src/incidentManager.js` — Failure tracking and incident management
+- `tests/incidentManager.test.js` — Automated incident lifecycle tests
+
 ## Graceful Shutdown
 
-Press Ctrl+C to stop monitoring.
+Press `Ctrl+C` to stop monitoring.
 
 PulseAPI cancels pending monitoring timers, prevents new checks
 from being scheduled and allows ongoing checks to finish.
@@ -113,6 +170,11 @@ Remaining timers: 0
 - HTTP status validation does not verify application functionality.
 - Monitoring concurrency is currently unrestricted.
 - The sample invalid endpoint intentionally demonstrates DNS failure handling.
+- Incident history and failure counters are stored in memory
+  and reset when the application restarts.
+- Incident duration measures the confirmed incident window
+  and may differ from actual service downtime.
+- Alert notifications have not yet been implemented.
 
 ## Roadmap
 
@@ -124,8 +186,11 @@ Remaining timers: 0
 - [x] Automated scheduling
 - [x] Independent monitoring intervals
 - [x] Graceful shutdown
-- [ ] Consecutive failure tracking
-- [ ] Incident detection and recovery
+- [x] Consecutive failure tracking
+- [x] Incident detection and recovery
+- [x] Incident duration calculation
+- [x] In-memory incident history
+- [x] Incident management unit tests
 - [ ] REST API development
 - [ ] PostgreSQL integration
 - [ ] Monitoring history
@@ -134,7 +199,8 @@ Remaining timers: 0
 - [ ] Safe URL validation and network access controls
 - [ ] Email notifications
 - [ ] Monitoring dashboard
-- [ ] Automated testing
+- [ ] HTTP checker and scheduler tests
+- [ ] REST API integration tests
 - [ ] Deployment
 
 ## Project Status

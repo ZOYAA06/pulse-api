@@ -1,3 +1,5 @@
+import { processCheckResult } from "./incidentManager.js";
+
 const monitors = [
     {
         name: "Test API",
@@ -7,7 +9,9 @@ const monitors = [
         timeout: 5000,
         interval: 60,
         isActive: true,
-        failureCount: 0
+        failureCount: 0,
+        recoveryCount: 0,
+        activeIncident: null
     },
     {
         name: "GitHub API",
@@ -17,7 +21,9 @@ const monitors = [
         timeout: 3000,
         interval: 120,
         isActive: false,
-        failureCount: 0
+        failureCount: 0,
+        recoveryCount: 0,
+        activeIncident: null
     },
     {
         name: "Invalid Test API",
@@ -27,7 +33,9 @@ const monitors = [
         timeout: 5000,
         interval: 60,
         isActive: true,
-        failureCount: 0
+        failureCount: 0,
+        recoveryCount: 0,
+        activeIncident: null
     }];
 
 let isShuttingDown = false;
@@ -124,6 +132,11 @@ async function scheduleMonitor(api) {
     }
 
     const result = await checkAPI(api);
+
+    processCheckResult(api, result);
+
+    console.log(`${api.name} consecutive failures: ${api.failureCount}`);
+
     console.log(new Date().toLocaleTimeString(), result);
     if (api.isActive && !isShuttingDown) {
         const timer = setTimeout(() => {

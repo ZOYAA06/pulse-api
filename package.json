@@ -1,12 +1,19 @@
 {
   "name": "pulse-api",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "API monitoring and incident management platform",
+  "type": "module",
+  "main": "src/checker.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node src/checker.js",
+    "test": "node --test"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "api",
+    "monitoring",
+    "uptime",
+    "incident-management"
+  ],
+  "author": "Zoya Shaikh",
   "license": "ISC"
 }
